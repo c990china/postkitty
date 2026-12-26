@@ -321,6 +321,34 @@ def test_image_flow_make_redo_check(out_dir, tmp_path, stub_image_engine):
     assert "give at least one" in call(tools.redo, job=job, target="x_image")["error"]
 
 
+def test_write_refreshes_an_existing_board(out_dir, tmp_path, stub_image_engine):
+    photo = tmp_path / "me.jpg"
+    Image.new("RGB", (1600, 1200), "orange").save(photo)
+    job = call(tools.scan, inputs=[str(photo)], platforms=["x"])["job"]
+    job_dir = out_dir / job
+
+    call(tools.write, job=job, drafts={"x": "Old copy for the board."}, advice={"topic": "Old topic"},
+         alt_text={"x_image": "Old alt."})
+    assert not (job_dir / "board.html").exists()
+    assert not (job_dir / "board-inline.html").exists()
+
+    made = call(tools.make, job=job)
+    old_board = Path(made["board"]).read_text(encoding="utf-8")
+    old_inline = Path(made["board_inline"]).read_text(encoding="utf-8")
+    for html in (old_board, old_inline):
+        assert "Old copy for the board." in html and "Old topic" in html and "Old alt." in html
+
+    call(tools.write, job=job, drafts={"x": "New copy for the board."},
+         advice={"topic": "New topic", "key_message": "A fresh advice line."}, alt_text={"x_image": "New alt."})
+    for path, old_html in ((Path(made["board"]), old_board), (Path(made["board_inline"]), old_inline)):
+        html = path.read_text(encoding="utf-8")
+        assert html != old_html
+        assert "New copy for the board." in html and "Old copy for the board." not in html
+        assert "New topic" in html and "Old topic" not in html
+        assert "A fresh advice line." in html
+        assert "New alt." in html and "Old alt." not in html
+
+
 def test_make_keeps_overrides_stored_by_redo(out_dir, tmp_path, stub_image_engine):
     photo = tmp_path / "me.jpg"
     Image.new("RGB", (1600, 1200), "orange").save(photo)
