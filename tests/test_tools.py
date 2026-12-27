@@ -349,6 +349,21 @@ def test_write_refreshes_an_existing_board(out_dir, tmp_path, stub_image_engine)
         assert "New alt." in html and "Old alt." not in html
 
 
+def test_write_reports_a_board_failure(out_dir, tmp_path, stub_image_engine, monkeypatch):
+    photo = tmp_path / "me.jpg"
+    Image.new("RGB", (1600, 1200), "orange").save(photo)
+    job = call(tools.scan, inputs=[str(photo)], platforms=["x"])["job"]
+    call(tools.write, job=job, drafts={"x": "First copy for the board."})
+    call(tools.make, job=job)
+
+    def broken(root, manifest):
+        raise RuntimeError("font missing")
+
+    monkeypatch.setattr(importlib.import_module("postkitty.engine.board.board"), "write_board", broken)
+    wrote = call(tools.write, job=job, drafts={"x": "Second copy for the board."})
+    assert wrote["platforms"]["x"]["ok"] and "font missing" in wrote["board_note"]
+
+
 def test_make_keeps_overrides_stored_by_redo(out_dir, tmp_path, stub_image_engine):
     photo = tmp_path / "me.jpg"
     Image.new("RGB", (1600, 1200), "orange").save(photo)

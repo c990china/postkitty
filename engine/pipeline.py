@@ -662,11 +662,11 @@ def _write(job: jobs.Job, args: dict) -> dict:
                            fold_note=f"about {report.fold_limit} characters show before 'more' (advisory)")
         result[name] = details
     jobs.save_manifest(job, manifest)
-    if manifest.get("targets"):
-        _write_board(job, manifest)
+    board = _write_board(job, manifest) if manifest.get("targets") else {}
     return {"job": job.id, "all_ok": all(r["ok"] or r["enforcement"] != "hard" for r in result.values()),
             "platforms": result, "advice": str(job.advice_path) if advice else None,
-            "alt_text_unmatched": unknown or None}
+            "alt_text_unmatched": unknown or None,
+            **({"board_note": board["board_note"]} if board.get("board_note") else {})}
 
 
 def _platform_drafts(drafts: dict) -> tuple[dict[str, Any], dict[str, list[str]]]:
